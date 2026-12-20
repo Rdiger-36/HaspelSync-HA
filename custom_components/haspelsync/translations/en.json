@@ -79,6 +79,34 @@
       "ams_drying_remaining": {
         "name": "Drying remaining"
       },
+      "ams_drying_status": {
+        "name": "Drying status",
+        "state": {
+          "off": "Off",
+          "checking": "Checking",
+          "drying": "Drying",
+          "cooling": "Cooling",
+          "stopping": "Stopping",
+          "error": "Error",
+          "heat_out_of_control": "Heater out of control",
+          "testing": "Testing"
+        },
+        "state_attributes": {
+          "phase": {
+            "name": "Phase",
+            "state": {
+              "heating": "Heating",
+              "dehumidify": "Dehumidifying"
+            }
+          }
+        }
+      },
+      "ams_dryer_zone_humidity": {
+        "name": "Drying zone humidity"
+      },
+      "ams_dryer_zone_temperature": {
+        "name": "Drying zone temperature"
+      },
       "slot": {
         "name": "Slot {slot}"
       },

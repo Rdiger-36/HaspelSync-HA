@@ -45,6 +45,7 @@ SLOT_OPTIONS_WITHOUT_WORK = {
 }
 
 # The slot label the backend gives the external spool holder, and the prefix of
-# the second one a dual nozzle printer carries, External-2. Neither is part of
+# the further ones, External-2 on a dual nozzle printer and up to External-9 on
+# an H3C. Neither is part of
 # an AMS unit, so neither ever carries environment readings.
 EXTERNAL_SLOT = "External"

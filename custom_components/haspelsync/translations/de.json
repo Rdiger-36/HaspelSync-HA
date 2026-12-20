@@ -79,6 +79,34 @@
       "ams_drying_remaining": {
         "name": "Restzeit Trocknung"
       },
+      "ams_drying_status": {
+        "name": "Trocknungsstatus",
+        "state": {
+          "off": "Aus",
+          "checking": "Prüft",
+          "drying": "Trocknet",
+          "cooling": "Kühlt ab",
+          "stopping": "Stoppt",
+          "error": "Fehler",
+          "heat_out_of_control": "Heizung außer Kontrolle",
+          "testing": "Test"
+        },
+        "state_attributes": {
+          "phase": {
+            "name": "Phase",
+            "state": {
+              "heating": "Aufheizen",
+              "dehumidify": "Entfeuchten"
+            }
+          }
+        }
+      },
+      "ams_dryer_zone_humidity": {
+        "name": "Luftfeuchtigkeit Trockenzone"
+      },
+      "ams_dryer_zone_temperature": {
+        "name": "Temperatur Trockenzone"
+      },
       "slot": {
         "name": "Slot {slot}"
       },
