@@ -9,9 +9,10 @@ from .coordinator import AmsPrinterCoordinator
 def ams_unit_of(ams_id: str) -> str | None:
     """The AMS unit a slot label belongs to, or None for an external holder.
 
-    A1 belongs to A. An AMS HT has a single slot and its label is the unit
-    itself, HT-A. The external holders, External and External-2, belong to no
-    unit and stay on the printer device.
+    A1 belongs to A, and E1 to E9 to E, the AMS 3H of an H3C. An AMS HT has a
+    single slot and its label is the unit itself, HT-A. The external holders,
+    External and External-2 to External-9, belong to no unit and stay on the
+    printer device.
     """
     if ams_id.startswith(EXTERNAL_SLOT):
         return None
@@ -39,6 +40,35 @@ def ams_device_info(coordinator: AmsPrinterCoordinator, unit: str) -> DeviceInfo
         model=(coordinator.ams_units.get(unit) or {}).get("model"),
         via_device=(DOMAIN, coordinator.printer_id),
     )
+
+
+def drying_attributes(drying: dict) -> dict:
+    """What a dryer was set to and what it is doing, shared by the drying entities."""
+    return {
+        "target_temperature": drying.get("targetTemp"),
+        "duration_hours": drying.get("durationHours"),
+        "filament": drying.get("filament"),
+        "status": drying_status(drying),
+        "phase": drying.get("phase"),
+        # On a unit with drying zones only: the slots the dryer serves.
+        "slots": drying.get("slots"),
+    }
+
+
+# What a dryer is doing, as the backend reports it from 1.4.0 on, read the way
+# Bambu Studio reads it. The backend sends camel case, a state of an enum
+# sensor has to be snake case to be translated, so the one word that differs
+# is mapped.
+DRYING_STATES = ["off", "checking", "drying", "cooling", "stopping", "error", "heat_out_of_control", "testing"]
+
+
+def drying_status(drying: dict):
+    """The state of a dryer as an enum option, None where the unit names none."""
+    status = drying.get("status")
+    if status is None:
+        return None
+    status = "heat_out_of_control" if status == "heatOutOfControl" else status
+    return status if status in DRYING_STATES else None
 
 
 class AmsEntity(CoordinatorEntity):

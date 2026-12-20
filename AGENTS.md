@@ -27,14 +27,14 @@ The whole integration is roughly 5k tokens in a single package, so it carries no
 
 ## Backend Contract
 
-Eight endpoints, backend default port 4000. Backend 1.3.0 is the oldest this integration is built for: it is the first release that hands out API keys, the tray details and the active slot. Every endpoint needs an API key from that release on: the backend answers `/api/` only to its own Web UI and to a caller carrying a key, whether or not a Web UI password is set. The key travels as `Authorization: Bearer <key>`, is created on the backend settings page under Network access and starts with `ams_`. A backend older than that ignores the header, which is why an entry without a key is not repaired into one until a request is actually refused.
+Eight endpoints, backend default port 4000. Backend 1.3.0 is the oldest this integration is built for: it is the first release that hands out API keys, the tray details and the active slot. Backend 1.4.0 adds fields read here where present, the dryer `status` and `phase`, the `zones` of the AMS 3H, `sliceSource`, `sliceFetch.kind`, `emptiedSlots`, `holderFilaments`, the refill split of the consumption and `reason` and `ranOut` in the summary. Every one of them is optional, so a 1.3.x backend leaves the entities and attributes that read them empty rather than failing. Every endpoint needs an API key from that release on: the backend answers `/api/` only to its own Web UI and to a caller carrying a key, whether or not a Web UI password is set. The key travels as `Authorization: Bearer <key>`, is created on the backend settings page under Network access and starts with `ams_`. A backend older than that ignores the header, which is why an entry without a key is not repaired into one until a request is actually refused.
 
 | Call | Answer |
 |------|--------|
 | `GET /api/printers` | `[{"id": "...", "name": "..."}]` |
-| `GET /api/status/<id>` | `monitoringEnabled`, `mqttStatus`, `spoolmanStatus`, `lastMqttUpdate`, `lastMqttAmsUpdate`, `gcodeState`, `amsEnv`, `VERSION`, `MODE`, `LEGACY_MODE`, `SPOOLMAN_URL`, `activeSlot`, the slot label or null while nothing is loaded, plus 404 when the ID is unknown |
+| `GET /api/status/<id>` | `monitoringEnabled`, `mqttStatus`, `spoolmanStatus`, `lastMqttUpdate`, `lastMqttAmsUpdate`, `gcodeState`, `amsEnv` (per unit `humidity`, `humidityPercent`, `temperature`, `model`, `drying` with `active`, `remainingMinutes`, `targetTemp`, `durationHours`, `filament`, `status`, `phase`, `slots`, and on an AMS 3H `zones`), `VERSION`, `MODE`, `LEGACY_MODE`, `SPOOLMAN_URL`, `activeSlot`, the slot label or null while nothing is loaded, plus 404 when the ID is unknown |
 | `GET /api/spools/<id>` | One entry per AMS slot: `amsId`, `slotState`, `slot`, `existingSpool`, `connectedViaTag`, `connectedViaMapping`, `archived`, `option`, `error`, `correctedRemain`, `amsWeight`, `filamentName`, `material`, `vendor`, `spoolmanId` |
-| `GET /api/print/<id>` | `gcodeState`, `jobName`, `modelTitle`, `layerNum`, `totalLayers`, `consumption`, `consumptionBooked`, `storagePresent`, `sliceFetch`, `lastPrintSummary`, and while a print is active `stage`, `stageCode`, `preparing`, `remainingMinutes`, `startedAt`, `estimatedEndAt`, the two times in epoch milliseconds. May fetch the sliced file over FTPS, so it is the slow one |
+| `GET /api/print/<id>` | `gcodeState`, `jobName`, `modelTitle`, `layerNum`, `totalLayers`, `consumption`, `fullConsumption`, `consumptionBooked`, `storagePresent`, `sliceFetch`, `sliceSource`, `slicedFileUpload`, `emptiedSlots`, `holderFilaments`, `lastPrintSummary`, and while a print is active `stage`, `stageCode`, `preparing`, `remainingMinutes`, `startedAt`, `estimatedEndAt`, the two times in epoch milliseconds. May fetch the sliced file over FTPS, so it is the slow one |
 | `POST /api/printer/<id>/monitoring/start` | `{"ok": true}`, or `{"ok": false, "message": "..."}` when it was already on |
 | `POST /api/printer/<id>/monitoring/stop` | Same shape |
 | `POST /api/print/<id>/clear` | `{"ok": true}`, or HTTP 409 with `{"ok": false, "error": "...", "code": "clearWhilePrinting", "params": {"printer": "...", "state": "..."}}` while a print is active |
@@ -52,7 +52,9 @@ A failed answer is `{"ok": false, "error": "..."}` with a 4xx or 5xx status, and
 
 The backend publishes the whole contract as OpenAPI at `GET /api/openapi.json`.
 
-`amsId` is the slot label the backend builds, `A1` to `D4`, `HT-A` for an AMS HT, `External` for the spool holder and `External-2` for the second holder of a dual nozzle printer. An `amsEnv` entry carries the unit letter alone, plus the `model` the printer reports for it. The backend defines both in `src/utils.js`, `convertAMSandSlot()`.
+`amsId` is the slot label the backend builds, `A1` to `D4`, `HT-A` for an AMS HT, `E1` to `E9` for the AMS 3H of an H3C, `External` for the spool holder, `External-2` for the second holder of a dual nozzle printer and `External-3` to `External-9` for the further holders of an H3C. An `amsEnv` entry carries the unit letter alone, plus the `model` the printer reports for it. The AMS 3H, unit `E`, reports null for its own readings and carries `zones` instead, its ordinary zone and its drying zone; the unit sensors read the ordinary zone, and the drying zone has sensors of its own.
+
+The dryer `status` arrives in camel case, `heatOutOfControl` among the values. An enum sensor state has to be snake case to be translated, so `drying_status()` in `entity.py` maps it to `heat_out_of_control`. The backend defines both in `src/utils.js`, `convertAMSandSlot()`.
 
 The backend upper cases every printer serial it stores, and it resolves `<id>` by exact match against its own list.
 

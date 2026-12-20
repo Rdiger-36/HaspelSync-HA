@@ -45,7 +45,7 @@
 
 | Requirement | Description |
 |---|---|
-| [HaspelSync](https://github.com/Rdiger-36/HaspelSync) 1.3.0 or newer | The service this integration connects to, called the backend below. Known as bambulab-ams-spoolman-filamentstatus before 1.3.0. Older versions hand out neither API keys nor the tray details and the active slot this integration reads |
+| [HaspelSync](https://github.com/Rdiger-36/HaspelSync) 1.3.0 or newer | The service this integration connects to, called the backend below. Known as bambulab-ams-spoolman-filamentstatus before 1.3.0. Older versions hand out neither API keys nor the tray details and the active slot this integration reads. 1.4.0 or newer adds the dryer state, the zones of the AMS 3H on an H3C, where a print's sliced file came from and the refill and external holder details; on an older backend those entities and attributes stay empty |
 | An API key of that backend | The backend answers its API only to its Web UI and to callers carrying a key. Create one on the settings page of the backend, under **Network access** |
 | [Spoolman](https://github.com/Donkie/Spoolman) | Filament management service |
 | [HACS](https://hacs.xyz/) | Required for installation in Home Assistant |
@@ -103,9 +103,9 @@ Per printer:
 | Entity | Description |
 |---|---|
 | `switch.ams_monitoring_<printer_name>` | Enables or disables filament monitoring for this printer |
-| `sensor.<printer>_print_state` | The G-code state, with job name, model title, layers and the grams per filament the print needs and has used so far as attributes |
+| `sensor.<printer>_print_state` | The G-code state, with job name, model title, layers and the grams per filament the print needs and has used so far as attributes. A filament split at an AMS refill is listed twice, before and after the switch, each with a `refill` block. `slice_source` says where the sliced file came from (`printer`, `cloud` or `upload`), `emptied_slots` the slots that ran empty during the print, and `holder_filaments` the filaments swapped by hand on the external holder with the spool named for each |
 | `sensor.<printer>_active_slot` | The slot feeding the printing nozzle, with its filament as attributes. Empty while nothing is loaded |
-| `sensor.<printer>_last_print` | How the last print ended, with its duration, what was booked on which spool and the printer's error as attributes. The error comes as the English log line and, under `error_details`, as Bambu Lab's sentence in the language of Home Assistant |
+| `sensor.<printer>_last_print` | How the last print ended, with its duration, what was booked on which spool and the printer's error as attributes. The error comes as the English log line and, under `error_details`, as Bambu Lab's sentence in the language of Home Assistant. `unbooked_reason` says why nothing was booked when no sliced file was read, and `ran_out` lists the spools an AMS refill ran empty while Spoolman still lists weight on them |
 | `sensor.<printer>_print_progress` | The print progress in percent, derived from the layer count |
 | `sensor.<printer>_print_stage` | What the printer is doing, for example heating the bed, while a print is active, with the stage number as an attribute |
 | `sensor.<printer>_print_time_remaining` | Minutes the printer still expects to need |
@@ -117,8 +117,8 @@ Per printer:
 | `binary_sensor.<printer>_printer_connection` | Whether the backend holds the MQTT connection, with the exact state as an attribute |
 | `binary_sensor.<printer>_spoolman_connection` | Whether the backend reaches Spoolman, diagnostic |
 | `binary_sensor.<printer>_needs_attention` | On when any slot reports an error or waits for an action, with the slot list as attributes |
-| `binary_sensor.<printer>_usb_stick_or_sd_card_missing` | On when the printer reports no storage. The sliced file is read from it, so nothing is booked without it |
-| `binary_sensor.<printer>_sliced_file_missing` | On when the backend could not read the sliced file of the running job, with the reason as an attribute |
+| `binary_sensor.<printer>_usb_stick_or_sd_card_missing` | On when the printer reports no storage. The sliced file is read from it, so only a cloud print, whose file comes from its cloud link, is booked without it |
+| `binary_sensor.<printer>_sliced_file_missing` | On when the backend could not read the sliced file of the running job, with the reason as attributes: `kind` is `connection`, `cloudExpired`, `joined` (the print was already running when the backend connected) or `missing`, `reason` the printer's own answer. The file can then be uploaded in the backend Web UI |
 | `button.<printer>_clear_print_result` | Clears a finished print at once instead of after its countdown. Refused while a print is active, which is reported in the language of Home Assistant |
 | `button.<printer>_reconnect_printers` | Rebuilds the MQTT connections of every printer of the backend without a restart |
 
@@ -126,13 +126,14 @@ Per AMS unit, for example A, on the device of that unit:
 
 | Entity | Description |
 |---|---|
-| `sensor.<printer>_ams_a_humidity` | Humidity in percent |
+| `sensor.<printer>_ams_a_humidity` | Humidity in percent. On an AMS 3H, whose readings come per zone, the reading of its ordinary zone, with every zone as the `zones` attribute |
 | `sensor.<printer>_ams_a_humidity_level` | The level 1 to 5 the AMS shows as drop icons, diagnostic |
 | `sensor.<printer>_ams_a_temperature` | Temperature inside the unit |
-| `binary_sensor.<printer>_ams_a_drying` | On while the unit is drying, with target temperature and duration as attributes |
+| `binary_sensor.<printer>_ams_a_drying` | On while the unit is drying, with target temperature, duration, state and phase as attributes |
 | `sensor.<printer>_ams_a_drying_remaining` | Minutes of drying left |
+| `sensor.<printer>_ams_a_drying_status` | What the dryer is doing: off, checking, drying, cooling, stopping, error, heater out of control or testing, with `phase` (heating or dehumidify) as an attribute |
 
-The last two exist only on a unit with a dryer, an AMS 2 Pro or an AMS HT. An AMS Lite reports no readings at all, so it has none of these entities while its slots are still there.
+The last three exist only on a unit with a dryer, an AMS 2 Pro, an AMS HT or an AMS 3H. An AMS 3H, unit E of an H3C, also carries `sensor.<printer>_ams_e_drying_zone_humidity` and `sensor.<printer>_ams_e_drying_zone_temperature`, the readings of its two drying slots. An AMS Lite reports no readings at all, so it has none of these entities while its slots are still there.
 
 Per AMS slot, for example A1 on the device of unit A, and for the external spool holder on the printer:
 

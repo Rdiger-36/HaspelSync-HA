@@ -5,7 +5,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.const import EntityCategory
 
 from .const import DOMAIN, DATA_COORDINATORS, SLOT_OPTIONS_WITHOUT_WORK
-from .entity import AmsEntity, AmsSlotEntity, AmsUnitEntity, async_track_members
+from .entity import AmsEntity, AmsSlotEntity, AmsUnitEntity, async_track_members, drying_attributes
 
 
 def _needs_work(slot: dict) -> bool:
@@ -145,9 +145,11 @@ class AmsStorageMissingSensor(AmsEntity, BinarySensorEntity):
     """Whether the printer reports no USB stick or SD card.
 
     That storage is where the backend reads the sliced file from, and without
-    the file no consumption is booked. The second generation printers keep
-    printing without it, which is what makes the case silent, so it is worth
-    an entity an automation can warn on before the print starts.
+    the file no consumption is booked. A cloud print is the exception: the
+    backend downloads its file from the cloud link the printer was given. The
+    second generation printers keep printing without storage, which is what
+    makes the case silent, so it is worth an entity an automation can warn on
+    before the print starts.
     """
 
     _attr_translation_key = "storage_missing"
@@ -186,7 +188,13 @@ class AmsSliceFileMissingSensor(AmsEntity, BinarySensorEntity):
     def extra_state_attributes(self):
         fetch = self._fetch or {}
         return {
+            # connection, cloudExpired, joined or missing from backend 1.4.0
+            # on: the word an automation tests, where reason is the printer's
+            # own answer as the log says it.
+            "kind": fetch.get("kind"),
             "reason": fetch.get("reason"),
+            "older_search_off": fetch.get("olderSearchOff"),
+            "older_search_left": fetch.get("olderSearchLeft"),
             "attempt": fetch.get("attempt"),
             "attempts": fetch.get("attempts"),
             "final": fetch.get("final"),
@@ -222,9 +230,7 @@ class AmsDryingSensor(AmsUnitEntity, BinarySensorEntity):
         drying = self.unit.get("drying") or {}
         return {
             "remaining_minutes": drying.get("remainingMinutes"),
-            "target_temperature": drying.get("targetTemp"),
-            "duration_hours": drying.get("durationHours"),
-            "filament": drying.get("filament"),
+            **drying_attributes(drying),
         }
 
 
